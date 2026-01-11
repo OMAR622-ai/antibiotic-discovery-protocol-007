@@ -1,0 +1,157 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "antibiotic-discovery"
+version = "1.0.0"
+description = "ML pipeline for antibiotic compound discovery from Biosynthetic Gene Clusters"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.8"
+authors = [
+    {name = "Antibiotic Discovery Team", email = "contact@example.com"}
+]
+keywords = [
+    "bioinformatics",
+    "drug-discovery",
+    "machine-learning",
+    "biosynthetic-gene-clusters",
+    "antibiotics"
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.21.0,<2.0.0",
+    "pandas>=1.4.0,<3.0.0",
+    "scikit-learn>=1.0.0,<2.0.0",
+    "requests>=2.28.0",
+    "tqdm>=4.64.0",
+    "pyyaml>=6.0",
+    "fastapi>=0.95.0",
+    "uvicorn[standard]>=0.20.0",
+    "pydantic>=1.10.0,<2.0.0",
+    "python-json-logger>=2.0.0",
+    "pyarrow>=10.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "pytest-asyncio>=0.20.0",
+    "httpx>=0.23.0",
+    "black>=23.0.0",
+    "isort>=5.12.0",
+    "flake8>=6.0.0",
+    "mypy>=1.0.0",
+    "pre-commit>=3.0.0",
+]
+tuning = [
+    "optuna>=3.0.0",
+]
+plotting = [
+    "matplotlib>=3.5.0",
+    "seaborn>=0.12.0",
+]
+all = [
+    "antibiotic-discovery[dev,tuning,plotting]",
+]
+
+[project.scripts]
+antibiotic-train = "scripts.train:main"
+antibiotic-predict = "scripts.predict:main"
+antibiotic-evaluate = "scripts.evaluate:main"
+antibiotic-download = "scripts.download_data:main"
+
+[project.urls]
+Homepage = "https://github.com/example/antibiotic-discovery"
+Documentation = "https://antibiotic-discovery.readthedocs.io"
+Repository = "https://github.com/example/antibiotic-discovery"
+Issues = "https://github.com/example/antibiotic-discovery/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*", "scripts*"]
+
+[tool.setuptools.package-data]
+"*" = ["*.yaml", "*.json"]
+
+# Black configuration
+[tool.black]
+line-length = 88
+target-version = ["py38", "py39", "py310", "py311"]
+include = '\.pyi?$'
+exclude = '''
+/(
+    \.git
+    | \.hg
+    | \.mypy_cache
+    | \.tox
+    | \.venv
+    | _build
+    | buck-out
+    | build
+    | dist
+    | __pycache__
+)/
+'''
+
+# isort configuration
+[tool.isort]
+profile = "black"
+line_length = 88
+known_first_party = ["src"]
+skip = [".git", ".venv", "venv", "__pycache__", "build", "dist"]
+
+# pytest configuration
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q --strict-markers"
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+python_functions = ["test_*"]
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "integration: marks tests as integration tests",
+]
+
+# Coverage configuration
+[tool.coverage.run]
+source = ["src"]
+branch = true
+omit = [
+    "*/tests/*",
+    "*/__pycache__/*",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+]
+
+# mypy configuration
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+exclude = [
+    "tests/",
+    "docs/",
+    "build/",
+]

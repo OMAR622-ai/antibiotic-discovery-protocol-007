@@ -1,0 +1,132 @@
+# Antibiotic Discovery Pipeline - Docker Compose
+# Production deployment configuration
+
+version: '3.8'
+
+services:
+  # ==========================================================================
+  # Main API Service
+  # ==========================================================================
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: production
+    image: antibiotic-discovery:latest
+    container_name: antibiotic-discovery-api
+    ports:
+      - "8000:8000"
+    environment:
+      - ANTIBIOTIC_APP_NAME=Antibiotic Discovery API
+      - ANTIBIOTIC_VERSION=1.0.0
+      - ANTIBIOTIC_DEBUG=false
+      - ANTIBIOTIC_MODEL_PATH=/app/data/models/best_model.pkl
+      - ANTIBIOTIC_API_KEY_ENABLED=false
+      # Uncomment for API key authentication:
+      # - ANTIBIOTIC_API_KEY=${API_KEY}
+      # - ANTIBIOTIC_API_KEY_ENABLED=true
+    volumes:
+      - ../data/models:/app/data/models:ro
+      - logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+
+  # ==========================================================================
+  # Training Service (on-demand)
+  # ==========================================================================
+  trainer:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: production
+    image: antibiotic-discovery:latest
+    container_name: antibiotic-discovery-trainer
+    volumes:
+      - ../data:/app/data
+      - ../config:/app/config:ro
+      - logs:/app/logs
+    working_dir: /app
+    command: ["python", "scripts/train.py", "--synthetic", "-n", "1000"]
+    profiles:
+      - training
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+
+  # ==========================================================================
+  # Nginx Reverse Proxy (optional)
+  # ==========================================================================
+  nginx:
+    image: nginx:alpine
+    container_name: antibiotic-discovery-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - api
+    profiles:
+      - production
+    restart: unless-stopped
+
+  # ==========================================================================
+  # Monitoring: Prometheus (optional)
+  # ==========================================================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: antibiotic-discovery-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    profiles:
+      - monitoring
+    restart: unless-stopped
+
+  # ==========================================================================
+  # Monitoring: Grafana (optional)
+  # ==========================================================================
+  grafana:
+    image: grafana/grafana:latest
+    container_name: antibiotic-discovery-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    profiles:
+      - monitoring
+    restart: unless-stopped
+
+volumes:
+  logs:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  default:
+    name: antibiotic-discovery-network

@@ -1,0 +1,339 @@
+# Antibiotic Discovery Pipeline Configuration
+# Protocol 007: Biosynthetic Gene Cluster Analysis
+
+# =============================================================================
+# PROJECT SETTINGS
+# =============================================================================
+project:
+  name: "antibiotic_discovery"
+  version: "1.0.0"
+  description: "ML pipeline for antibiotic compound discovery from BGCs"
+  environment: "production"  # development, staging, production
+
+# =============================================================================
+# DATA SETTINGS
+# =============================================================================
+data:
+  # MIBiG Database Configuration
+  mibig:
+    version: "3.1"
+    base_url: "https://mibig.secondarymetabolites.org/repository"
+    download_dir: "data/raw/mibig"
+    cache_enabled: true
+    cache_ttl_days: 30
+  
+  # Data directories
+  directories:
+    raw: "data/raw"
+    processed: "data/processed"
+    features: "data/features"
+    models: "data/models"
+    predictions: "data/predictions"
+  
+  # Data splitting
+  split:
+    train_ratio: 0.70
+    validation_ratio: 0.15
+    test_ratio: 0.15
+    stratify: true
+    random_state: 42
+  
+  # Label definitions for antibiotic classification
+  labels:
+    antibiotic_classes:
+      - "Antibacterial"
+      - "Antifungal"
+      - "Antibiotic"
+      - "Bacteriocin"
+    positive_label: 1
+    negative_label: 0
+
+# =============================================================================
+# FEATURE EXTRACTION SETTINGS
+# =============================================================================
+features:
+  # BGC Type features (one-hot encoded)
+  bgc_types:
+    enabled: true
+    types:
+      - "NRPS"
+      - "PKS"
+      - "PKS-NRPS_Hybrids"
+      - "RiPP"
+      - "Terpene"
+      - "Saccharide"
+      - "Alkaloid"
+      - "Other"
+  
+  # Protein domain features
+  domains:
+    enabled: true
+    source: "pfam"  # pfam, hmmer, both
+    min_count: 5  # Minimum occurrences across dataset
+    max_features: 500  # Maximum domain features
+    important_domains:
+      - "AMP-binding"
+      - "Condensation"
+      - "PKS_KS"
+      - "PKS_AT"
+      - "PP-binding"
+      - "Thioesterase"
+      - "Epimerization"
+      - "NAD_binding"
+  
+  # Structural features
+  structural:
+    enabled: true
+    features:
+      - "bgc_length"
+      - "gene_count"
+      - "domain_count"
+      - "domain_density"
+      - "avg_gene_length"
+  
+  # Taxonomic features
+  taxonomic:
+    enabled: true
+    level: "phylum"  # kingdom, phylum, class, order
+    min_samples: 10
+  
+  # Preprocessing
+  preprocessing:
+    normalization: "standard"  # standard, minmax, log, none
+    handle_missing: "median"  # mean, median, zero, drop
+    remove_low_variance: true
+    variance_threshold: 0.01
+
+# =============================================================================
+# MODEL SETTINGS
+# =============================================================================
+model:
+  # Model type
+  type: "random_forest"  # random_forest, gradient_boosting, xgboost
+  
+  # Random Forest parameters
+  random_forest:
+    n_estimators: 200
+    max_depth: 20
+    min_samples_split: 5
+    min_samples_leaf: 2
+    max_features: "sqrt"
+    class_weight: "balanced"
+    bootstrap: true
+    oob_score: true
+    random_state: 42
+    n_jobs: -1
+    verbose: 1
+  
+  # Gradient Boosting parameters (alternative)
+  gradient_boosting:
+    n_estimators: 200
+    learning_rate: 0.1
+    max_depth: 10
+    min_samples_split: 5
+    min_samples_leaf: 2
+    subsample: 0.8
+    random_state: 42
+  
+  # XGBoost parameters (alternative)
+  xgboost:
+    n_estimators: 200
+    learning_rate: 0.1
+    max_depth: 10
+    min_child_weight: 2
+    subsample: 0.8
+    colsample_bytree: 0.8
+    scale_pos_weight: 1.0
+    random_state: 42
+
+# =============================================================================
+# TRAINING SETTINGS
+# =============================================================================
+training:
+  # Cross-validation
+  cross_validation:
+    enabled: true
+    n_folds: 5
+    stratified: true
+    shuffle: true
+  
+  # Hyperparameter optimization
+  hyperparameter_tuning:
+    enabled: true
+    method: "optuna"  # grid, random, optuna, bayesian
+    n_trials: 50
+    timeout_seconds: 3600
+    metric: "roc_auc"
+    
+    # Search space for Random Forest
+    search_space:
+      n_estimators: [100, 200, 300, 500]
+      max_depth: [10, 15, 20, 30, null]
+      min_samples_split: [2, 5, 10]
+      min_samples_leaf: [1, 2, 4]
+      max_features: ["sqrt", "log2", 0.3, 0.5]
+  
+  # Early stopping
+  early_stopping:
+    enabled: false
+    patience: 10
+    min_delta: 0.001
+  
+  # Model checkpointing
+  checkpointing:
+    enabled: true
+    save_best_only: true
+    monitor: "val_roc_auc"
+    mode: "max"
+    
+  # Experiment tracking
+  tracking:
+    enabled: true
+    backend: "mlflow"  # mlflow, wandb, tensorboard
+    experiment_name: "antibiotic_discovery"
+    log_artifacts: true
+
+# =============================================================================
+# EVALUATION SETTINGS
+# =============================================================================
+evaluation:
+  # Metrics to compute
+  metrics:
+    - "accuracy"
+    - "precision"
+    - "recall"
+    - "f1_score"
+    - "roc_auc"
+    - "pr_auc"
+    - "specificity"
+    - "matthews_corrcoef"
+  
+  # Classification threshold
+  threshold:
+    default: 0.5
+    optimize: true
+    optimization_metric: "f1_score"
+  
+  # Confidence calibration
+  calibration:
+    enabled: true
+    method: "isotonic"  # isotonic, sigmoid
+  
+  # Feature importance
+  feature_importance:
+    enabled: true
+    method: "both"  # impurity, permutation, both
+    n_repeats: 10
+    top_n: 30
+  
+  # Visualization
+  plots:
+    enabled: true
+    save_path: "data/evaluation"
+    formats: ["png", "pdf"]
+    dpi: 300
+    plots_to_generate:
+      - "confusion_matrix"
+      - "roc_curve"
+      - "pr_curve"
+      - "feature_importance"
+      - "calibration_curve"
+      - "learning_curve"
+
+# =============================================================================
+# API SETTINGS
+# =============================================================================
+api:
+  # Server configuration
+  server:
+    host: "0.0.0.0"
+    port: 8000
+    workers: 4
+    reload: false  # Set to true for development
+  
+  # Security
+  security:
+    api_key_enabled: true
+    api_key_header: "X-API-Key"
+    rate_limiting:
+      enabled: true
+      requests_per_minute: 100
+    cors:
+      enabled: true
+      origins: ["*"]
+  
+  # Model serving
+  serving:
+    model_path: "data/models/best_model.pkl"
+    feature_config_path: "data/models/feature_config.json"
+    batch_size: 100
+    timeout_seconds: 30
+  
+  # Response configuration
+  response:
+    include_probabilities: true
+    include_feature_contributions: false
+    decimal_places: 4
+
+# =============================================================================
+# LOGGING SETTINGS
+# =============================================================================
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  
+  handlers:
+    console:
+      enabled: true
+      level: "INFO"
+    
+    file:
+      enabled: true
+      level: "DEBUG"
+      path: "logs/antibiotic_discovery.log"
+      max_bytes: 10485760  # 10MB
+      backup_count: 5
+  
+  # Component-specific logging
+  components:
+    data: "INFO"
+    features: "INFO"
+    model: "INFO"
+    api: "WARNING"
+    evaluation: "INFO"
+
+# =============================================================================
+# INFRASTRUCTURE SETTINGS
+# =============================================================================
+infrastructure:
+  # Compute resources
+  compute:
+    use_gpu: false
+    n_jobs: -1
+    memory_limit_gb: 16
+  
+  # Storage
+  storage:
+    backend: "local"  # local, s3, gcs
+    s3:
+      bucket: "antibiotic-discovery"
+      region: "us-east-1"
+      prefix: "models/"
+  
+  # Database (for tracking)
+  database:
+    backend: "sqlite"  # sqlite, postgresql
+    sqlite:
+      path: "data/tracking.db"
+    postgresql:
+      host: "localhost"
+      port: 5432
+      database: "antibiotic_discovery"
+      
+# =============================================================================
+# REPRODUCIBILITY SETTINGS
+# =============================================================================
+reproducibility:
+  seed: 42
+  deterministic: true
+  hash_data: true
